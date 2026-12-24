@@ -58,6 +58,7 @@
     #feed { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none; z-index:2; }
     #feed div { background:rgba(15,23,42,.82); border:1px solid rgba(255,255,255,.1); padding:6px 10px; border-radius:10px; font-size:12px; color:#e5e7eb; }
     #countText { font-size: 64px; animation: pulse 1s ease-in-out infinite; }
+    #countText.ready { font-size: 34px; letter-spacing: 3px; }
     @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
     h1 { background: linear-gradient(90deg,#8b5cf6,#06b6d4); -webkit-background-clip:text; background-clip:text; color: transparent; }
   </style>
@@ -144,7 +145,7 @@
   const MAP_WIDTH = 1600, MAP_HEIGHT = 1000, PLAYER_RADIUS = 20;
   const BASE_SPEED = 300, DASH_SPEED = 680, DASH_DURATION_MS = 220, DASH_COOLDOWN_MS = 5000;
   const BOOST_DURATION_MS = 1500, BOOST_MULTIPLIER = 1.5, SLOW_DURATION_MS = 1000, SLOW_MULTIPLIER = 0.7;
-  const TAG_IMMUNITY_MS = 1500, TAG_COOLDOWN_MS = 900, IT_SPEED_MULTIPLIER = 0.94, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, COUNTDOWN_MS = 2600, MAX_PLAYERS = 8;
+  const TAG_IMMUNITY_MS = 1500, TAG_COOLDOWN_MS = 900, IT_SPEED_MULTIPLIER = 0.94, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, GET_READY_MS = 1100, NUM_MS = 2500, COUNTDOWN_MS = GET_READY_MS + NUM_MS, MAX_PLAYERS = 8;
   const CENTER_PILLAR = { x: 680, y: 420, w: 240, h: 160 };
   const mirrorX = r => ({ x: MAP_WIDTH - r.x - r.w, y: r.y, w: r.w, h: r.h });
   const mirrorY = r => ({ x: r.x, y: MAP_HEIGHT - r.y - r.h, w: r.w, h: r.h });
@@ -239,7 +240,7 @@
   let round = 0;
   let roundTimeLeft = ROUND_SECONDS;
   let roundEndAt = 0;
-  let countdownUntil = 0;
+  let countdownUntil = 0, countdownStart = 0, countdownLabel = "";
   let winnerId = null;
   let lastTime = performance.now();
   let botCount = 2;
@@ -299,7 +300,7 @@
     round += 1;
     roundTimeLeft = ROUND_SECONDS;
     roundEndAt = 0;
-    countdownUntil = performance.now() + COUNTDOWN_MS;
+    countdownStart = performance.now(); countdownUntil = countdownStart + COUNTDOWN_MS;
     winnerId = null;
     eventText = ""; eventUntil = 0;
     const it = alive[Math.floor(Math.random() * alive.length)];
@@ -308,7 +309,8 @@
     players.forEach(resetPlayer);
     it.x = IT_SPAWN.x; it.y = IT_SPAWN.y; it.isIt = true;
     runners.forEach((p, i) => { const s = spawns[i % spawns.length]; p.x = s.x; p.y = s.y; });
-    countSub.textContent = (it.id === human.id ? "You are IT" : `${it.name} is IT`) + " — get ready";
+    countdownLabel = it.id === human.id ? "You are IT" : `${it.name} is IT`;
+    countSub.textContent = countdownLabel;
     if (it.id === human.id) addFeed("You are IT");
     countdownEl.classList.add("show");
     showOnly(null);
@@ -452,7 +454,17 @@
     updateParticles(dt);
     if (phase === "countdown") {
       const left = Math.max(0, countdownUntil - now);
-      countText.textContent = Math.ceil(left / 1000);
+      const elapsed = now - countdownStart;
+      if (elapsed < GET_READY_MS) {
+        countText.textContent = "GET READY";
+        countText.classList.add("ready");
+        countSub.textContent = "Get ready";
+      } else {
+        countText.classList.remove("ready");
+        const n = Math.ceil((NUM_MS - (elapsed - GET_READY_MS)) / 1000);
+        countText.textContent = n > 0 ? String(n) : "GO!";
+        countSub.textContent = countdownLabel;
+      }
       if (left <= 0) {
         phase = "playing";
         countdownEl.classList.remove("show");
