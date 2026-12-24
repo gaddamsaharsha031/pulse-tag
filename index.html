@@ -2,23 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Pulse Tag</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: #070b16; color: #e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 12px; }
-    #wrap { width: min(100vw - 24px, calc((100dvh - 150px) * 1.6)); position: relative; }
-    canvas { width: 100%; height: auto; display: block; border-radius: 14px; background: #0b1020; box-shadow: 0 20px 60px rgba(0,0,0,.45); touch-action: none; }
-    .hud { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 10px 0 0; font-size: 13px; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #070b16;
+      color: #e5e7eb;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+    .hud { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 12px; flex: 0 0 auto; }
     .pill { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); padding: 6px 10px; border-radius: 999px; }
     .pill b { color: #fff; }
     #status.you-it { color: #f87171; }
     #status.you-runner { color: #34d399; }
-    .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,7,15,.72); backdrop-filter: blur(6px); border-radius: 14px; z-index: 5; }
+    #stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    canvas { display: block; border-radius: 14px; background: #0b1020; box-shadow: 0 20px 60px rgba(0,0,0,.45); touch-action: none; }
+    .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,7,15,.78); backdrop-filter: blur(8px); border-radius: 14px; z-index: 5; }
     .overlay.show { display: flex; }
-    .card { width: min(92%, 460px); background: rgba(15,23,42,.92); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+    .card { width: min(92%, 460px); max-height: calc(100% - 24px); overflow: auto; background: rgba(15,23,42,.94); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
     h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: .5px; }
     p.sub { margin: 0 0 16px; color: #94a3b8; line-height: 1.45; }
     label { display: block; font-size: 12px; color: #94a3b8; margin: 12px 0 6px; }
@@ -32,73 +45,92 @@
     .keys b { color: #cbd5e1; }
     #touch { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none; }
     body.touch #touch { display: block; }
-    #joy { position: absolute; left: 22px; bottom: 22px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); pointer-events: auto; }
-    #joyNub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(139,92,246,.85); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
-    #dashBtn { position: absolute; right: 22px; bottom: 34px; width: 86px; height: 86px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; font-weight: 900; display: flex; align-items: center; justify-content: center; pointer-events: auto; user-select: none; -webkit-user-select: none; }
-    #dashBtn small { position: absolute; bottom: 12px; font-size: 10px; opacity: .9; }
+    #joy { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 118px; height: 118px; border-radius: 50%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); pointer-events: auto; touch-action: none; }
+    #joyNub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(139,92,246,.9); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+    #dashBtn { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; font-weight: 900; display: flex; align-items: center; justify-content: center; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
+    #dashBtn .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(0,0,0,.55) calc(var(--cd, 0) * 1turn), transparent 0); pointer-events: none; }
+    #dashBtn small { position: absolute; bottom: 10px; font-size: 10px; opacity: .95; }
     .big { font-size: 34px; margin-bottom: 8px; }
     .winner { color: #fbbf24; font-weight: 800; }
+    #danger { position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at center, transparent 42%, rgba(239,68,68,.38) 100%); opacity:0; transition:opacity .12s ease; z-index:1; }
+    #feed { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none; z-index:2; }
+    #feed div { background:rgba(15,23,42,.82); border:1px solid rgba(255,255,255,.1); padding:6px 10px; border-radius:10px; font-size:12px; color:#e5e7eb; }
+    #countText { font-size: 64px; animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    h1 { background: linear-gradient(90deg,#8b5cf6,#06b6d4); -webkit-background-clip:text; background-clip:text; color: transparent; }
   </style>
 </head>
 <body>
   <div id="wrap">
-    <canvas id="game" width="1600" height="1000"></canvas>
     <div class="hud">
       <div class="pill">Round <b id="hudRound">-</b></div>
       <div class="pill">Time <b id="hudTime">-</b></div>
       <div class="pill">Alive <b id="hudAlive">-</b></div>
       <div class="pill" id="status">-</div>
+      <div class="pill">Tags <b id="hudTags">0</b></div>
     </div>
 
-    <div id="menu" class="overlay show">
-      <div class="card">
-        <h1>Pulse Tag</h1>
-        <p class="sub">Outrun the tag. Grab speed pads, avoid sticky zones, and survive the rounds.</p>
-        <label for="name">Name</label>
-        <input id="name" maxlength="14" placeholder="Runner" />
-        <label for="bots">Bots</label>
-        <select id="bots">
-          <option value="1">1 bot</option>
-          <option value="2" selected>2 bots</option>
-          <option value="3">3 bots</option>
-          <option value="4">4 bots</option>
-          <option value="5">5 bots</option>
-          <option value="6">6 bots</option>
-          <option value="7">7 bots</option>
-        </select>
-        <div class="row">
-          <button class="primary" id="play">Play</button>
-        </div>
-        <div class="keys">
-          <b>Move:</b> WASD / Arrows &nbsp; <b>Dash:</b> Space / Shift<br/>
-          Touch: left joystick + right dash button.
-        </div>
-      </div>
-    </div>
+    <div id="stage">
+      <canvas id="game" width="1600" height="1000"></canvas>
+      <div id="danger"></div>
+      <div id="feed"></div>
 
-    <div id="roundEnd" class="overlay">
-      <div class="card" style="text-align:center">
-        <div class="big">Round over</div>
-        <p class="sub" id="roundEndText">The tagger was eliminated.</p>
-        <p class="sub" id="roundEndCount">Next round in 3...</p>
-      </div>
-    </div>
-
-    <div id="matchEnd" class="overlay">
-      <div class="card" style="text-align:center">
-        <div class="big">Match over</div>
-        <p class="sub">Winner</p>
-        <div class="winner" id="winnerName">-</div>
-        <div class="row">
-          <button class="ghost" id="menuBtn">Menu</button>
-          <button class="primary" id="againBtn">Play again</button>
+      <div id="menu" class="overlay show">
+        <div class="card">
+          <h1>Pulse Tag</h1>
+          <p class="sub">Outrun the tag. Grab speed pads, avoid sticky zones, and survive the rounds.</p>
+          <label for="name">Name</label>
+          <input id="name" maxlength="14" placeholder="Runner" />
+          <label for="bots">Bots</label>
+          <select id="bots">
+            <option value="1">1 bot</option>
+            <option value="2" selected>2 bots</option>
+            <option value="3">3 bots</option>
+            <option value="4">4 bots</option>
+            <option value="5">5 bots</option>
+            <option value="6">6 bots</option>
+            <option value="7">7 bots</option>
+          </select>
+          <div class="row">
+            <button class="primary" id="play">Play</button>
+          </div>
+          <div class="keys">
+            <b>Move:</b> WASD / Arrows &nbsp; <b>Dash:</b> Space / Shift<br/>
+            Touch: left joystick + right dash button.
+          </div>
         </div>
       </div>
-    </div>
 
-    <div id="touch">
-      <div id="joy"><div id="joyNub"></div></div>
-      <div id="dashBtn">DASH<small id="dashCd"></small></div>
+      <div id="countdown" class="overlay">
+        <div class="card" style="text-align:center">
+          <div class="big" id="countText">3</div>
+          <p class="sub" id="countSub">Get ready</p>
+        </div>
+      </div>
+
+      <div id="roundEnd" class="overlay">
+        <div class="card" style="text-align:center">
+          <div class="big">Round over</div>
+          <p class="sub" id="roundEndText">The tagger was eliminated.</p>
+        </div>
+      </div>
+
+      <div id="matchEnd" class="overlay">
+        <div class="card" style="text-align:center">
+          <div class="big">Match over</div>
+          <p class="sub">Winner</p>
+          <div class="winner" id="winnerName">-</div>
+          <div class="row">
+            <button class="ghost" id="menuBtn">Menu</button>
+            <button class="primary" id="againBtn">Play again</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="touch">
+        <div id="joy"><div id="joyNub"></div></div>
+        <div id="dashBtn"><div class="cd"></div>DASH<small id="dashCd"></small></div>
+      </div>
     </div>
   </div>
 
@@ -107,7 +139,7 @@
   const MAP_WIDTH = 1600, MAP_HEIGHT = 1000, PLAYER_RADIUS = 20;
   const BASE_SPEED = 300, DASH_SPEED = 680, DASH_DURATION_MS = 220, DASH_COOLDOWN_MS = 5000;
   const BOOST_DURATION_MS = 1500, BOOST_MULTIPLIER = 1.5, SLOW_DURATION_MS = 1000, SLOW_MULTIPLIER = 0.7;
-  const TAG_IMMUNITY_MS = 1500, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, MAX_PLAYERS = 8;
+  const TAG_IMMUNITY_MS = 1500, TAG_COOLDOWN_MS = 900, IT_SPEED_MULTIPLIER = 0.94, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, COUNTDOWN_MS = 2600, MAX_PLAYERS = 8;
   const CENTER_PILLAR = { x: 680, y: 420, w: 240, h: 160 };
   const mirrorX = r => ({ x: MAP_WIDTH - r.x - r.w, y: r.y, w: r.w, h: r.h });
   const mirrorY = r => ({ x: r.x, y: MAP_HEIGHT - r.y - r.h, w: r.w, h: r.h });
@@ -127,15 +159,41 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const $ = id => document.getElementById(id);
-  const menuEl = $("menu"), roundEndEl = $("roundEnd"), matchEndEl = $("matchEnd");
+  const stage = $("stage"), menuEl = $("menu"), countdownEl = $("countdown"), roundEndEl = $("roundEnd"), matchEndEl = $("matchEnd");
   const hudRound = $("hudRound"), hudTime = $("hudTime"), hudAlive = $("hudAlive"), statusEl = $("status");
   const nameInput = $("name"), botsSelect = $("bots");
+  const countText = $("countText"), countSub = $("countSub");
+  const dangerEl = $("danger"), feedEl = $("feed"), hudTags = $("hudTags");
   const joy = $("joy"), joyNub = $("joyNub"), dashBtn = $("dashBtn"), dashCd = $("dashCd");
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
   const pointInRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  let actx = null;
+  function ac() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+    if (actx && actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(freq, dur, type = "sine", vol = 0.07, slide = 0) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, c.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), c.currentTime + dur);
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + dur);
+  }
+  function sfx(name) {
+    if (name === "dash") tone(240, 0.12, "square", 0.045, 180);
+    else if (name === "tag") tone(160, 0.18, "sawtooth", 0.06, -80);
+    else if (name === "go") tone(520, 0.15, "triangle", 0.07, 120);
+    else if (name === "win") { tone(523, 0.12, "triangle", 0.07); setTimeout(() => tone(659, 0.12, "triangle", 0.07), 90); setTimeout(() => tone(784, 0.22, "triangle", 0.07), 180); }
+  }
+  function buzz(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
 
   function moveWithCollision(x, y, dx, dy) {
     let nx = clamp(x + dx, PLAYER_RADIUS, MAP_WIDTH - PLAYER_RADIUS);
@@ -176,18 +234,42 @@
   let round = 0;
   let roundTimeLeft = ROUND_SECONDS;
   let roundEndAt = 0;
+  let countdownUntil = 0;
   let winnerId = null;
   let lastTime = performance.now();
   let botCount = 2;
   let playerName = "Runner";
   let eventText = "";
+  let eventUntil = 0;
+  let particles = [];
+  let shakeUntil = 0, shakeMag = 0;
+
+  function setEvent(text, now, dur = 1800) { eventText = text; eventUntil = now + dur; }
+  function shake(ms, mag) { shakeUntil = performance.now() + ms; shakeMag = mag; }
+  function addFeed(text) { const d = document.createElement("div"); d.textContent = text; feedEl.prepend(d); while (feedEl.children.length > 4) feedEl.lastChild.remove(); }
+  function spawnParticles(x, y, color, n = 10, spd = 160) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = spd * (0.4 + Math.random() * 0.8);
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: 1.3 + Math.random(), color, size: 2 + Math.random() * 3 });
+    }
+    if (particles.length > 240) particles.splice(0, particles.length - 240);
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.92; p.vy *= 0.92;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
 
   function makePlayer(id, name, color, isBot) {
     return {
       id, name, color, isBot: !!isBot, x: IT_SPAWN.x, y: IT_SPAWN.y,
       alive: true, isIt: false, inputX: 0, inputY: 0,
       dashUntil: 0, dashCooldownUntil: 0, boostUntil: 0, slowUntil: 0, immuneUntil: 0,
-      seed: Math.random() * Math.PI * 2, lastX: 0, lastY: 0, stuckAt: 0, unstickUntil: 0, unstickX: 1, unstickY: 0
+      seed: Math.random() * Math.PI * 2, lastX: 0, lastY: 0, stuckAt: 0, unstickUntil: 0, unstickX: 1, unstickY: 0, tags: 0, tagCooldownUntil: 0
     };
   }
 
@@ -196,7 +278,7 @@
 
   function resetPlayer(p) {
     p.alive = true; p.isIt = false; p.inputX = 0; p.inputY = 0;
-    p.dashUntil = 0; p.dashCooldownUntil = 0; p.boostUntil = 0; p.slowUntil = 0; p.immuneUntil = 0;
+    p.dashUntil = 0; p.dashCooldownUntil = 0; p.boostUntil = 0; p.slowUntil = 0; p.immuneUntil = 0; p.tagCooldownUntil = 0;
   }
 
   function startMatch() {
@@ -210,19 +292,22 @@
     const alive = alivePlayers();
     if (!alive.length) { finishMatch(null); return; }
     round += 1;
-    phase = "playing";
     roundTimeLeft = ROUND_SECONDS;
     roundEndAt = 0;
+    countdownUntil = performance.now() + COUNTDOWN_MS;
     winnerId = null;
-    eventText = "";
+    eventText = ""; eventUntil = 0;
     const it = alive[Math.floor(Math.random() * alive.length)];
     const runners = shuffle(alive.filter(p => p.id !== it.id));
     const spawns = shuffle(SPAWN_POINTS);
     players.forEach(resetPlayer);
     it.x = IT_SPAWN.x; it.y = IT_SPAWN.y; it.isIt = true;
     runners.forEach((p, i) => { const s = spawns[i % spawns.length]; p.x = s.x; p.y = s.y; });
-    eventText = it.id === human.id ? "You are IT!" : `${it.name} is IT!`;
+    countSub.textContent = (it.id === human.id ? "You are IT" : `${it.name} is IT`) + " — get ready";
+    if (it.id === human.id) addFeed("You are IT");
+    countdownEl.classList.add("show");
     showOnly(null);
+    phase = "countdown";
   }
 
   function endRound(now) {
@@ -235,6 +320,7 @@
     roundEndAt = now + ROUND_END_SECONDS * 1000;
     $("roundEndText").textContent = it ? `${it.name} was tagged out.` : "Round ended.";
     roundEndEl.classList.add("show");
+    sfx("tag"); buzz(30);
   }
 
   function finishMatch(wid) {
@@ -244,13 +330,25 @@
     $("winnerName").textContent = w ? w.name : "Nobody";
     matchEndEl.classList.add("show");
     roundEndEl.classList.remove("show");
+    countdownEl.classList.remove("show");
+    if (w) {
+      spawnParticles(w.x, w.y, "#fbbf24", 36, 240);
+      spawnParticles(w.x, w.y, w.color, 36, 200);
+      if (human && w.id === human.id) for (let i = 0; i < 5; i++) setTimeout(() => { if (w.alive) spawnParticles(w.x, w.y, COLORS[i % COLORS.length], 18, 220); }, i * 120);
+    }
+    sfx("win"); buzz(80);
   }
 
   function transferTag(newIt, now) {
     const oldIt = itPlayer();
     if (oldIt) { oldIt.isIt = false; oldIt.immuneUntil = now + TAG_IMMUNITY_MS; }
-    newIt.isIt = true; newIt.immuneUntil = 0;
-    eventText = newIt.id === human.id ? "You got tagged — now you are IT!" : `${newIt.name} is IT!`;
+    newIt.isIt = true; newIt.immuneUntil = 0; newIt.tagCooldownUntil = now + TAG_COOLDOWN_MS; newIt.tags = (newIt.tags || 0) + 1;
+    spawnParticles(newIt.x, newIt.y, "#ffffff", 16, 220);
+    spawnParticles(newIt.x, newIt.y, newIt.color, 14, 180);
+    shake(220, 7);
+    sfx("tag"); buzz(35);
+    setEvent(newIt.id === human.id ? "You got tagged — now you are IT!" : `${newIt.name} is IT!`, now, 1600);
+    addFeed(newIt.id === human.id ? "You are IT" : `${newIt.name} is IT`);
   }
 
   function tryDash(p, now) {
@@ -258,6 +356,8 @@
     if (now < p.dashCooldownUntil) return false;
     p.dashUntil = now + DASH_DURATION_MS;
     p.dashCooldownUntil = now + DASH_COOLDOWN_MS;
+    if (p === human) { sfx("dash"); buzz(12); }
+    spawnParticles(p.x, p.y, p.color, 6, 140);
     return true;
   }
 
@@ -269,16 +369,17 @@
     let speed = BASE_SPEED, mult = 1;
     if (p.boostUntil > now) mult *= BOOST_MULTIPLIER;
     if (p.slowUntil > now) mult *= SLOW_MULTIPLIER;
-    speed = dashing ? DASH_SPEED : speed * mult;
+    speed = dashing ? DASH_SPEED : speed * mult * (p.isIt ? IT_SPEED_MULTIPLIER : 1);
     const moved = moveWithCollision(p.x, p.y, ix * speed * dt, iy * speed * dt);
     p.x = moved.x; p.y = moved.y;
     if (SPEED_PADS.some(r => pointInRect(p.x, p.y, r))) p.boostUntil = now + BOOST_DURATION_MS;
     if (STICKY_ZONES.some(r => pointInRect(p.x, p.y, r))) p.slowUntil = now + SLOW_DURATION_MS;
+    if (dashing && Math.random() < 0.6) spawnParticles(p.x, p.y, p.color, 2, 120);
   }
 
   function checkTags(now) {
     const it = itPlayer();
-    if (!it) return;
+    if (!it || it.tagCooldownUntil > now) return;
     for (const p of players) {
       if (!p.alive || p.id === it.id) continue;
       if (p.immuneUntil > now) continue;
@@ -343,7 +444,17 @@
   function update(now) {
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
-    if (phase === "playing") {
+    updateParticles(dt);
+    if (phase === "countdown") {
+      const left = Math.max(0, countdownUntil - now);
+      countText.textContent = Math.ceil(left / 1000);
+      if (left <= 0) {
+        phase = "playing";
+        countdownEl.classList.remove("show");
+        setEvent("GO!", now, 900);
+        sfx("go");
+      }
+    } else if (phase === "playing") {
       roundTimeLeft = Math.max(0, roundTimeLeft - dt);
       for (const p of alivePlayers()) {
         if (p.isBot) botInput(p, now, dt);
@@ -357,6 +468,7 @@
       }
     } else if (phase === "roundEnd" && now >= roundEndAt) {
       const survivors = alivePlayers();
+      roundEndEl.classList.remove("show");
       if (survivors.length > 1) startRound();
       else finishMatch(survivors[0]?.id ?? null);
     }
@@ -373,13 +485,32 @@
     else { statusEl.textContent = "Runner"; statusEl.className = "pill you-runner"; }
     if (human && phase === "playing") {
       const left = Math.max(0, human.dashCooldownUntil - performance.now());
+      const frac = clamp(left / DASH_COOLDOWN_MS, 0, 1);
+      dashBtn.style.setProperty("--cd", frac.toFixed(3));
       dashCd.textContent = left > 0 ? Math.ceil(left / 1000) + "s" : "";
-      dashBtn.style.opacity = left > 0 ? ".55" : "1";
+    } else {
+      dashBtn.style.setProperty("--cd", "0");
+      dashCd.textContent = "";
     }
+    hudTags.textContent = human ? String(human.tags || 0) : "0";
+    let danger = 0;
+    const it = itPlayer();
+    if (human && human.alive && !human.isIt && it && phase === "playing") {
+      danger = clamp(1 - dist(human.x, human.y, it.x, it.y) / 280, 0, 1);
+    }
+    dangerEl.style.opacity = danger.toFixed(2);
   }
 
   function draw() {
+    const now = performance.now();
     ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+    ctx.save();
+    if (now < shakeUntil) {
+      const t = 1 - (shakeUntil - now) / 250;
+      const m = shakeMag * Math.max(0, t);
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+
     ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
     ctx.strokeStyle = "rgba(148,163,184,.08)"; ctx.lineWidth = 1;
     for (let x = 100; x < MAP_WIDTH; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, MAP_HEIGHT); ctx.stroke(); }
@@ -400,7 +531,13 @@
       ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
 
-    const now = performance.now();
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     for (const p of players) {
       if (!p.alive) continue;
       const boosting = p.boostUntil > now, slowed = p.slowUntil > now, immune = p.immuneUntil > now;
@@ -425,10 +562,11 @@
       ctx.restore();
     }
 
-    if (eventText && phase === "playing") {
-      ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "800 26px sans-serif"; ctx.textAlign = "center";
+    if (eventText && phase === "playing" && now < eventUntil) {
+      ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = "800 26px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(eventText, MAP_WIDTH / 2, 60);
     }
+    ctx.restore();
   }
 
   function frame(now) {
@@ -442,6 +580,15 @@
     if (which) $(which).classList.add("show");
   }
 
+  function fit() {
+    const pad = 10;
+    const aw = Math.max(220, stage.clientWidth - pad * 2);
+    const ah = Math.max(220, stage.clientHeight - pad * 2);
+    const s = Math.min(aw / MAP_WIDTH, ah / MAP_HEIGHT);
+    canvas.style.width = Math.floor(MAP_WIDTH * s) + "px";
+    canvas.style.height = Math.floor(MAP_HEIGHT * s) + "px";
+  }
+
   function startGame() {
     playerName = (nameInput.value || "Runner").trim().slice(0, 14) || "Runner";
     localStorage.setItem("pulseTagName", playerName);
@@ -452,12 +599,13 @@
     for (let i = 0; i < botCount && players.length < MAX_PLAYERS; i++) {
       players.push(makePlayer("bot" + i, "Bot " + (i + 1), COLORS[(i + 1) % COLORS.length], true));
     }
-    phase = "playing";
+    countdownEl.classList.remove("show");
     startMatch();
   }
 
   function toMenu() {
     phase = "menu"; players = []; human = null;
+    countdownEl.classList.remove("show");
     showOnly("menu");
   }
 
@@ -494,8 +642,20 @@
   const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyNub.style.transform = "translate(0px,0px)"; } };
   joy.addEventListener("pointerup", joyEnd);
   joy.addEventListener("pointercancel", joyEnd);
+  joy.addEventListener("contextmenu", e => e.preventDefault());
   dashBtn.addEventListener("pointerdown", e => { e.preventDefault(); if (human) tryDash(human, performance.now()); });
+  dashBtn.addEventListener("contextmenu", e => e.preventDefault());
 
+  document.addEventListener("touchmove", e => { if (e.target.closest(".card")) return; e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", e => e.preventDefault());
+  document.addEventListener("dblclick", e => e.preventDefault());
+  const kickAudio = () => { ac(); };
+  window.addEventListener("pointerdown", kickAudio, { once: true });
+  window.addEventListener("keydown", kickAudio, { once: true });
+
+  window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", () => setTimeout(fit, 60));
+  fit();
   requestAnimationFrame(frame);
 })();
 </script>
