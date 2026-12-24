@@ -58,7 +58,7 @@
     #feed { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none; z-index:2; }
     #feed div { background:rgba(15,23,42,.82); border:1px solid rgba(255,255,255,.1); padding:6px 10px; border-radius:10px; font-size:12px; color:#e5e7eb; }
     #countText { font-size: 64px; animation: pulse 1s ease-in-out infinite; }
-    #countText.ready { font-size: 34px; letter-spacing: 3px; }
+    #countText.ready { font-size: 42px; letter-spacing: 2px; color: #fbbf24; }
     @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
     h1 { background: linear-gradient(90deg,#8b5cf6,#06b6d4); -webkit-background-clip:text; background-clip:text; color: transparent; }
   </style>
@@ -145,7 +145,7 @@
   const MAP_WIDTH = 1600, MAP_HEIGHT = 1000, PLAYER_RADIUS = 20;
   const BASE_SPEED = 300, DASH_SPEED = 680, DASH_DURATION_MS = 220, DASH_COOLDOWN_MS = 5000;
   const BOOST_DURATION_MS = 1500, BOOST_MULTIPLIER = 1.5, SLOW_DURATION_MS = 1000, SLOW_MULTIPLIER = 0.7;
-  const TAG_IMMUNITY_MS = 1500, TAG_COOLDOWN_MS = 900, IT_SPEED_MULTIPLIER = 0.94, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, GET_READY_MS = 1100, NUM_MS = 2500, COUNTDOWN_MS = GET_READY_MS + NUM_MS, MAX_PLAYERS = 8;
+  const TAG_IMMUNITY_MS = 1500, TAG_COOLDOWN_MS = 900, IT_SPEED_MULTIPLIER = 0.94, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, GET_READY_MS = 1600, NUM_MS = 3000, COUNTDOWN_MS = GET_READY_MS + NUM_MS, MAX_PLAYERS = 8;
   const CENTER_PILLAR = { x: 680, y: 420, w: 240, h: 160 };
   const mirrorX = r => ({ x: MAP_WIDTH - r.x - r.w, y: r.y, w: r.w, h: r.h });
   const mirrorY = r => ({ x: r.x, y: MAP_HEIGHT - r.y - r.h, w: r.w, h: r.h });
