@@ -109,7 +109,7 @@
 
       <div id="countdown" class="overlay">
         <div class="card" style="text-align:center">
-          <div class="big" id="countText">3</div>
+          <div class="big ready" id="countText">GET READY</div>
           <p class="sub" id="countSub">Get ready</p>
         </div>
       </div>
@@ -240,7 +240,7 @@
   let round = 0;
   let roundTimeLeft = ROUND_SECONDS;
   let roundEndAt = 0;
-  let countdownUntil = 0, countdownStart = 0, countdownLabel = "";
+  let countdownUntil = 0, countdownStart = -1, countdownLabel = "";
   let winnerId = null;
   let lastTime = performance.now();
   let botCount = 2;
@@ -300,7 +300,7 @@
     round += 1;
     roundTimeLeft = ROUND_SECONDS;
     roundEndAt = 0;
-    countdownStart = performance.now(); countdownUntil = countdownStart + COUNTDOWN_MS;
+    countdownStart = -1; countdownUntil = 0;
     winnerId = null;
     eventText = ""; eventUntil = 0;
     const it = alive[Math.floor(Math.random() * alive.length)];
@@ -453,6 +453,7 @@
     lastTime = now;
     updateParticles(dt);
     if (phase === "countdown") {
+      if (countdownStart < 0) { countdownStart = now; countdownUntil = now + COUNTDOWN_MS; }
       const left = Math.max(0, countdownUntil - now);
       const elapsed = now - countdownStart;
       if (elapsed < GET_READY_MS) {
