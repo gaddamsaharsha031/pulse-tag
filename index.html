@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Pulse Tag</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #070b16; color: #e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 12px; }
+    #wrap { width: min(100vw - 24px, calc((100dvh - 150px) * 1.6)); position: relative; }
+    canvas { width: 100%; height: auto; display: block; border-radius: 14px; background: #0b1020; box-shadow: 0 20px 60px rgba(0,0,0,.45); touch-action: none; }
+    .hud { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 10px 0 0; font-size: 13px; }
+    .pill { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); padding: 6px 10px; border-radius: 999px; }
+    .pill b { color: #fff; }
+    #status.you-it { color: #f87171; }
+    #status.you-runner { color: #34d399; }
+    .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,7,15,.72); backdrop-filter: blur(6px); border-radius: 14px; z-index: 5; }
+    .overlay.show { display: flex; }
+    .card { width: min(92%, 460px); background: rgba(15,23,42,.92); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: .5px; }
+    p.sub { margin: 0 0 16px; color: #94a3b8; line-height: 1.45; }
+    label { display: block; font-size: 12px; color: #94a3b8; margin: 12px 0 6px; }
+    input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #fff; font-size: 15px; outline: none; }
+    input:focus, select:focus { border-color: rgba(139,92,246,.7); }
+    .row { display: flex; gap: 10px; margin-top: 16px; }
+    button { flex: 1; padding: 12px 14px; border: 0; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .primary { background: linear-gradient(135deg, #8b5cf6, #06b6d4); color: white; }
+    .ghost { background: rgba(255,255,255,.08); color: #e5e7eb; }
+    .keys { margin-top: 14px; font-size: 12px; color: #94a3b8; line-height: 1.7; }
+    .keys b { color: #cbd5e1; }
+    #touch { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none; }
+    body.touch #touch { display: block; }
+    #joy { position: absolute; left: 22px; bottom: 22px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); pointer-events: auto; }
+    #joyNub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(139,92,246,.85); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+    #dashBtn { position: absolute; right: 22px; bottom: 34px; width: 86px; height: 86px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; font-weight: 900; display: flex; align-items: center; justify-content: center; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+    #dashBtn small { position: absolute; bottom: 12px; font-size: 10px; opacity: .9; }
+    .big { font-size: 34px; margin-bottom: 8px; }
+    .winner { color: #fbbf24; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="1600" height="1000"></canvas>
+    <div class="hud">
+      <div class="pill">Round <b id="hudRound">-</b></div>
+      <div class="pill">Time <b id="hudTime">-</b></div>
+      <div class="pill">Alive <b id="hudAlive">-</b></div>
+      <div class="pill" id="status">-</div>
+    </div>
+
+    <div id="menu" class="overlay show">
+      <div class="card">
+        <h1>Pulse Tag</h1>
+        <p class="sub">Outrun the tag. Grab speed pads, avoid sticky zones, and survive the rounds.</p>
+        <label for="name">Name</label>
+        <input id="name" maxlength="14" placeholder="Runner" />
+        <label for="bots">Bots</label>
+        <select id="bots">
+          <option value="1">1 bot</option>
+          <option value="2" selected>2 bots</option>
+          <option value="3">3 bots</option>
+          <option value="4">4 bots</option>
+          <option value="5">5 bots</option>
+          <option value="6">6 bots</option>
+          <option value="7">7 bots</option>
+        </select>
+        <div class="row">
+          <button class="primary" id="play">Play</button>
+        </div>
+        <div class="keys">
+          <b>Move:</b> WASD / Arrows &nbsp; <b>Dash:</b> Space / Shift<br/>
+          Touch: left joystick + right dash button.
+        </div>
+      </div>
+    </div>
+
+    <div id="roundEnd" class="overlay">
+      <div class="card" style="text-align:center">
+        <div class="big">Round over</div>
+        <p class="sub" id="roundEndText">The tagger was eliminated.</p>
+        <p class="sub" id="roundEndCount">Next round in 3...</p>
+      </div>
+    </div>
+
+    <div id="matchEnd" class="overlay">
+      <div class="card" style="text-align:center">
+        <div class="big">Match over</div>
+        <p class="sub">Winner</p>
+        <div class="winner" id="winnerName">-</div>
+        <div class="row">
+          <button class="ghost" id="menuBtn">Menu</button>
+          <button class="primary" id="againBtn">Play again</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="touch">
+      <div id="joy"><div id="joyNub"></div></div>
+      <div id="dashBtn">DASH<small id="dashCd"></small></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const MAP_WIDTH = 1600, MAP_HEIGHT = 1000, PLAYER_RADIUS = 20;
+  const BASE_SPEED = 300, DASH_SPEED = 680, DASH_DURATION_MS = 220, DASH_COOLDOWN_MS = 5000;
+  const BOOST_DURATION_MS = 1500, BOOST_MULTIPLIER = 1.5, SLOW_DURATION_MS = 1000, SLOW_MULTIPLIER = 0.7;
+  const TAG_IMMUNITY_MS = 1500, ROUND_SECONDS = 120, ROUND_END_SECONDS = 3, MAX_PLAYERS = 8;
+  const CENTER_PILLAR = { x: 680, y: 420, w: 240, h: 160 };
+  const mirrorX = r => ({ x: MAP_WIDTH - r.x - r.w, y: r.y, w: r.w, h: r.h });
+  const mirrorY = r => ({ x: r.x, y: MAP_HEIGHT - r.y - r.h, w: r.w, h: r.h });
+  const tlH = { x: 260, y: 220, w: 340, h: 40 };
+  const tlV = { x: 220, y: 220, w: 40, h: 220 };
+  const CORNER_WALLS = [tlH, tlV, mirrorX(tlH), mirrorX(tlV), mirrorY(tlH), mirrorY(tlV), mirrorX(mirrorY(tlH)), mirrorX(mirrorY(tlV))];
+  const WALLS = [CENTER_PILLAR, ...CORNER_WALLS];
+  const SPEED_PADS = [{ x: 750, y: 120, w: 100, h: 40 }, { x: 750, y: 840, w: 100, h: 40 }];
+  const STICKY_ZONES = [{ x: 180, y: 460, w: 120, h: 80 }, { x: 1300, y: 460, w: 120, h: 80 }];
+  const SPAWN_POINTS = [
+    { x: 800, y: 60 }, { x: 1250, y: 120 }, { x: 1480, y: 500 }, { x: 1250, y: 880 },
+    { x: 800, y: 940 }, { x: 350, y: 880 }, { x: 120, y: 500 }, { x: 350, y: 120 }
+  ];
+  const IT_SPAWN = { x: 600, y: 500 };
+  const COLORS = ["#8b5cf6", "#06b6d4", "#f59e0b", "#10b981", "#ef4444", "#ec4899", "#f97316", "#84cc16"];
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const $ = id => document.getElementById(id);
+  const menuEl = $("menu"), roundEndEl = $("roundEnd"), matchEndEl = $("matchEnd");
+  const hudRound = $("hudRound"), hudTime = $("hudTime"), hudAlive = $("hudAlive"), statusEl = $("status");
+  const nameInput = $("name"), botsSelect = $("bots");
+  const joy = $("joy"), joyNub = $("joyNub"), dashBtn = $("dashBtn"), dashCd = $("dashCd");
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+  const pointInRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function moveWithCollision(x, y, dx, dy) {
+    let nx = clamp(x + dx, PLAYER_RADIUS, MAP_WIDTH - PLAYER_RADIUS);
+    let ny = clamp(y + dy, PLAYER_RADIUS, MAP_HEIGHT - PLAYER_RADIUS);
+    for (let it = 0; it < 4; it++) {
+      let pushed = false;
+      for (const wall of WALLS) {
+        const cx = clamp(nx, wall.x, wall.x + wall.w);
+        const cy = clamp(ny, wall.y, wall.y + wall.h);
+        const ddx = nx - cx, ddy = ny - cy;
+        const d2 = ddx * ddx + ddy * ddy;
+        if (d2 >= PLAYER_RADIUS * PLAYER_RADIUS) continue;
+        if (d2 === 0) {
+          const left = nx - wall.x, right = wall.x + wall.w - nx, top = ny - wall.y, bottom = wall.y + wall.h - ny;
+          const min = Math.min(left, right, top, bottom);
+          if (min === left) nx = wall.x - PLAYER_RADIUS;
+          else if (min === right) nx = wall.x + wall.w + PLAYER_RADIUS;
+          else if (min === top) ny = wall.y - PLAYER_RADIUS;
+          else ny = wall.y + wall.h + PLAYER_RADIUS;
+        } else {
+          const d = Math.sqrt(d2), push = (PLAYER_RADIUS - d) / d;
+          nx += ddx * push; ny += ddy * push;
+        }
+        pushed = true;
+      }
+      nx = clamp(nx, PLAYER_RADIUS, MAP_WIDTH - PLAYER_RADIUS);
+      ny = clamp(ny, PLAYER_RADIUS, MAP_HEIGHT - PLAYER_RADIUS);
+      if (!pushed) break;
+    }
+    return { x: nx, y: ny };
+  }
+
+  const keys = new Set();
+  let joyVec = { x: 0, y: 0 };
+  let players = [];
+  let human = null;
+  let phase = "menu";
+  let round = 0;
+  let roundTimeLeft = ROUND_SECONDS;
+  let roundEndAt = 0;
+  let winnerId = null;
+  let lastTime = performance.now();
+  let botCount = 2;
+  let playerName = "Runner";
+  let eventText = "";
+
+  function makePlayer(id, name, color, isBot) {
+    return {
+      id, name, color, isBot: !!isBot, x: IT_SPAWN.x, y: IT_SPAWN.y,
+      alive: true, isIt: false, inputX: 0, inputY: 0,
+      dashUntil: 0, dashCooldownUntil: 0, boostUntil: 0, slowUntil: 0, immuneUntil: 0,
+      seed: Math.random() * Math.PI * 2, lastX: 0, lastY: 0, stuckAt: 0, unstickUntil: 0, unstickX: 1, unstickY: 0
+    };
+  }
+
+  function alivePlayers() { return players.filter(p => p.alive); }
+  function itPlayer() { return players.find(p => p.isIt && p.alive) || null; }
+
+  function resetPlayer(p) {
+    p.alive = true; p.isIt = false; p.inputX = 0; p.inputY = 0;
+    p.dashUntil = 0; p.dashCooldownUntil = 0; p.boostUntil = 0; p.slowUntil = 0; p.immuneUntil = 0;
+  }
+
+  function startMatch() {
+    players.forEach(resetPlayer);
+    round = 0;
+    winnerId = null;
+    startRound();
+  }
+
+  function startRound() {
+    const alive = alivePlayers();
+    if (!alive.length) { finishMatch(null); return; }
+    round += 1;
+    phase = "playing";
+    roundTimeLeft = ROUND_SECONDS;
+    roundEndAt = 0;
+    winnerId = null;
+    eventText = "";
+    const it = alive[Math.floor(Math.random() * alive.length)];
+    const runners = shuffle(alive.filter(p => p.id !== it.id));
+    const spawns = shuffle(SPAWN_POINTS);
+    players.forEach(resetPlayer);
+    it.x = IT_SPAWN.x; it.y = IT_SPAWN.y; it.isIt = true;
+    runners.forEach((p, i) => { const s = spawns[i % spawns.length]; p.x = s.x; p.y = s.y; });
+    eventText = it.id === human.id ? "You are IT!" : `${it.name} is IT!`;
+    showOnly(null);
+  }
+
+  function endRound(now) {
+    const it = itPlayer();
+    if (it) { it.alive = false; it.isIt = false; }
+    roundTimeLeft = 0;
+    const survivors = alivePlayers();
+    if (survivors.length <= 1) { finishMatch(survivors[0]?.id ?? null); return; }
+    phase = "roundEnd";
+    roundEndAt = now + ROUND_END_SECONDS * 1000;
+    $("roundEndText").textContent = it ? `${it.name} was tagged out.` : "Round ended.";
+    roundEndEl.classList.add("show");
+  }
+
+  function finishMatch(wid) {
+    phase = "matchEnd";
+    winnerId = wid;
+    const w = players.find(p => p.id === wid);
+    $("winnerName").textContent = w ? w.name : "Nobody";
+    matchEndEl.classList.add("show");
+    roundEndEl.classList.remove("show");
+  }
+
+  function transferTag(newIt, now) {
+    const oldIt = itPlayer();
+    if (oldIt) { oldIt.isIt = false; oldIt.immuneUntil = now + TAG_IMMUNITY_MS; }
+    newIt.isIt = true; newIt.immuneUntil = 0;
+    eventText = newIt.id === human.id ? "You got tagged — now you are IT!" : `${newIt.name} is IT!`;
+  }
+
+  function tryDash(p, now) {
+    if (!p.alive || phase !== "playing") return false;
+    if (now < p.dashCooldownUntil) return false;
+    p.dashUntil = now + DASH_DURATION_MS;
+    p.dashCooldownUntil = now + DASH_COOLDOWN_MS;
+    return true;
+  }
+
+  function stepPlayer(p, dt, now) {
+    const len = Math.hypot(p.inputX, p.inputY);
+    const ix = len > 0 ? p.inputX / len : 0;
+    const iy = len > 0 ? p.inputY / len : 0;
+    const dashing = p.dashUntil > now;
+    let speed = BASE_SPEED, mult = 1;
+    if (p.boostUntil > now) mult *= BOOST_MULTIPLIER;
+    if (p.slowUntil > now) mult *= SLOW_MULTIPLIER;
+    speed = dashing ? DASH_SPEED : speed * mult;
+    const moved = moveWithCollision(p.x, p.y, ix * speed * dt, iy * speed * dt);
+    p.x = moved.x; p.y = moved.y;
+    if (SPEED_PADS.some(r => pointInRect(p.x, p.y, r))) p.boostUntil = now + BOOST_DURATION_MS;
+    if (STICKY_ZONES.some(r => pointInRect(p.x, p.y, r))) p.slowUntil = now + SLOW_DURATION_MS;
+  }
+
+  function checkTags(now) {
+    const it = itPlayer();
+    if (!it) return;
+    for (const p of players) {
+      if (!p.alive || p.id === it.id) continue;
+      if (p.immuneUntil > now) continue;
+      if (dist(it.x, it.y, p.x, p.y) <= PLAYER_RADIUS * 2) { transferTag(p, now); return; }
+    }
+  }
+
+  function norm(x, y) { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; }
+
+  function botInput(p, now, dt) {
+    const it = itPlayer();
+    const others = alivePlayers().filter(q => q.id !== p.id);
+    let dx = 0, dy = 0;
+    if (p.isIt) {
+      let best = null, bd = Infinity;
+      for (const q of others) { const d = dist(p.x, p.y, q.x, q.y); if (d < bd) { bd = d; best = q; } }
+      if (best) { const n = norm(best.x - p.x, best.y - p.y); dx = n.x; dy = n.y; if (bd < 260 && now >= p.dashCooldownUntil) tryDash(p, now); }
+      else { const n = norm(Math.sin(now / 700 + p.seed), Math.cos(now / 900 + p.seed)); dx = n.x; dy = n.y; }
+    } else if (it) {
+      const away = norm(p.x - it.x, p.y - it.y);
+      const perp = { x: -away.y, y: away.x };
+      const wander = Math.sin(now / 280 + p.seed) * 0.55;
+      let vx = away.x + perp.x * wander, vy = away.y + perp.y * wander;
+      for (const z of STICKY_ZONES) {
+        if (pointInRect(p.x, p.y, z)) {
+          const zx = z.x + z.w / 2, zy = z.y + z.h / 2;
+          const out = norm(p.x - zx, p.y - zy);
+          vx += out.x * 1.4; vy += out.y * 1.4;
+        }
+      }
+      const n = norm(vx, vy); dx = n.x; dy = n.y;
+      const dIt = dist(p.x, p.y, it.x, it.y);
+      if (dIt < 170 && now >= p.dashCooldownUntil) tryDash(p, now);
+    } else {
+      const n = norm(Math.sin(now / 800 + p.seed), Math.cos(now / 1000 + p.seed)); dx = n.x; dy = n.y;
+    }
+
+    const moved = dist(p.x, p.y, p.lastX, p.lastY);
+    if (now - p.stuckAt > 450) {
+      if (moved < 8 && (p.inputX || p.inputY)) {
+        p.unstickUntil = now + 350;
+        const a = Math.random() * Math.PI * 2;
+        p.unstickX = Math.cos(a); p.unstickY = Math.sin(a);
+      }
+      p.stuckAt = now; p.lastX = p.x; p.lastY = p.y;
+    }
+    if (now < p.unstickUntil) { p.inputX = p.unstickX; p.inputY = p.unstickY; }
+    else { p.inputX = dx; p.inputY = dy; }
+  }
+
+  function humanInput() {
+    let x = 0, y = 0;
+    if (keys.has("a") || keys.has("arrowleft")) x -= 1;
+    if (keys.has("d") || keys.has("arrowright")) x += 1;
+    if (keys.has("w") || keys.has("arrowup")) y -= 1;
+    if (keys.has("s") || keys.has("arrowdown")) y += 1;
+    if (joyVec.x || joyVec.y) return joyVec;
+    const l = Math.hypot(x, y);
+    return l ? { x: x / l, y: y / l } : { x: 0, y: 0 };
+  }
+
+  function update(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    if (phase === "playing") {
+      roundTimeLeft = Math.max(0, roundTimeLeft - dt);
+      for (const p of alivePlayers()) {
+        if (p.isBot) botInput(p, now, dt);
+        else { const h = humanInput(); p.inputX = h.x; p.inputY = h.y; }
+        stepPlayer(p, dt, now);
+      }
+      checkTags(now);
+      if (phase === "playing") {
+        if (roundTimeLeft <= 0) endRound(now);
+        else if (alivePlayers().length <= 1) finishMatch(alivePlayers()[0]?.id ?? null);
+      }
+    } else if (phase === "roundEnd" && now >= roundEndAt) {
+      const survivors = alivePlayers();
+      if (survivors.length > 1) startRound();
+      else finishMatch(survivors[0]?.id ?? null);
+    }
+    updateHud();
+  }
+
+  function updateHud() {
+    hudRound.textContent = phase === "menu" ? "-" : String(round);
+    hudTime.textContent = phase === "playing" ? Math.ceil(roundTimeLeft) + "s" : "-";
+    hudAlive.textContent = String(alivePlayers().length);
+    if (!human) statusEl.textContent = "-";
+    else if (!human.alive) { statusEl.textContent = "Eliminated"; statusEl.className = "pill"; }
+    else if (human.isIt) { statusEl.textContent = "You are IT"; statusEl.className = "pill you-it"; }
+    else { statusEl.textContent = "Runner"; statusEl.className = "pill you-runner"; }
+    if (human && phase === "playing") {
+      const left = Math.max(0, human.dashCooldownUntil - performance.now());
+      dashCd.textContent = left > 0 ? Math.ceil(left / 1000) + "s" : "";
+      dashBtn.style.opacity = left > 0 ? ".55" : "1";
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+    ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+    ctx.strokeStyle = "rgba(148,163,184,.08)"; ctx.lineWidth = 1;
+    for (let x = 100; x < MAP_WIDTH; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, MAP_HEIGHT); ctx.stroke(); }
+    for (let y = 100; y < MAP_HEIGHT; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(MAP_WIDTH, y); ctx.stroke(); }
+
+    for (const z of STICKY_ZONES) {
+      ctx.fillStyle = "rgba(245,158,11,.16)"; ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.strokeStyle = "rgba(245,158,11,.55)"; ctx.strokeRect(z.x, z.y, z.w, z.h);
+    }
+    for (const pad of SPEED_PADS) {
+      ctx.fillStyle = "rgba(6,182,212,.22)"; ctx.fillRect(pad.x, pad.y, pad.w, pad.h);
+      ctx.strokeStyle = "rgba(6,182,212,.8)"; ctx.strokeRect(pad.x, pad.y, pad.w, pad.h);
+      ctx.fillStyle = "rgba(6,182,212,.9)"; ctx.font = "700 18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("BOOST", pad.x + pad.w / 2, pad.y + pad.h / 2);
+    }
+    for (const wall of WALLS) {
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    const now = performance.now();
+    for (const p of players) {
+      if (!p.alive) continue;
+      const boosting = p.boostUntil > now, slowed = p.slowUntil > now, immune = p.immuneUntil > now;
+      ctx.save();
+      ctx.shadowColor = p.color; ctx.shadowBlur = p.isIt ? 26 : 14;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_RADIUS, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,.22)";
+      ctx.beginPath(); ctx.arc(p.x - 5, p.y - 6, PLAYER_RADIUS * .38, 0, Math.PI * 2); ctx.fill();
+      if (p.isIt) {
+        const pulse = 6 + Math.sin(now / 120) * 3;
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_RADIUS + pulse, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (immune) { ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_RADIUS + 5, 0, Math.PI * 2); ctx.stroke(); }
+      if (slowed) { ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_RADIUS + 8, 0, Math.PI * 2); ctx.stroke(); }
+      if (boosting) { ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_RADIUS + 11, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = "#fff"; ctx.font = "700 16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      ctx.fillText(p.name, p.x, p.y - PLAYER_RADIUS - 12);
+      if (p.isIt) { ctx.fillStyle = "#fecaca"; ctx.font = "900 14px sans-serif"; ctx.fillText("IT", p.x, p.y + 5); }
+      ctx.restore();
+    }
+
+    if (eventText && phase === "playing") {
+      ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "800 26px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(eventText, MAP_WIDTH / 2, 60);
+    }
+  }
+
+  function frame(now) {
+    update(now);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function showOnly(which) {
+    menuEl.classList.remove("show"); roundEndEl.classList.remove("show"); matchEndEl.classList.remove("show");
+    if (which) $(which).classList.add("show");
+  }
+
+  function startGame() {
+    playerName = (nameInput.value || "Runner").trim().slice(0, 14) || "Runner";
+    localStorage.setItem("pulseTagName", playerName);
+    botCount = parseInt(botsSelect.value, 10) || 2;
+    players = [];
+    human = makePlayer("you", playerName, COLORS[0], false);
+    players.push(human);
+    for (let i = 0; i < botCount && players.length < MAX_PLAYERS; i++) {
+      players.push(makePlayer("bot" + i, "Bot " + (i + 1), COLORS[(i + 1) % COLORS.length], true));
+    }
+    phase = "playing";
+    startMatch();
+  }
+
+  function toMenu() {
+    phase = "menu"; players = []; human = null;
+    showOnly("menu");
+  }
+
+  $("play").addEventListener("click", startGame);
+  $("againBtn").addEventListener("click", startGame);
+  $("menuBtn").addEventListener("click", toMenu);
+  nameInput.value = localStorage.getItem("pulseTagName") || "";
+
+  window.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    keys.add(k);
+    if ((k === " " || k === "shift") && human) tryDash(human, performance.now());
+  });
+  window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur", () => keys.clear());
+
+  if (window.matchMedia && matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+
+  let joyId = null;
+  function joyMove(e) {
+    const r = joy.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const max = r.width / 2 - 8;
+    const l = Math.hypot(dx, dy);
+    if (l > max) { dx = dx / l * max; dy = dy / l * max; }
+    joyNub.style.transform = `translate(${dx}px, ${dy}px)`;
+    const nl = Math.hypot(dx, dy) / max;
+    joyVec = nl > 0.12 ? { x: dx / max, y: dy / max } : { x: 0, y: 0 };
+  }
+  joy.addEventListener("pointerdown", e => { joyId = e.pointerId; joy.setPointerCapture(joyId); joyMove(e); });
+  joy.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
+  const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyNub.style.transform = "translate(0px,0px)"; } };
+  joy.addEventListener("pointerup", joyEnd);
+  joy.addEventListener("pointercancel", joyEnd);
+  dashBtn.addEventListener("pointerdown", e => { e.preventDefault(); if (human) tryDash(human, performance.now()); });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
